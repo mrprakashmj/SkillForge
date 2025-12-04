@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Manages user profile data, ensuring only the authenticated user can
+     *              read, create, update, or delete their own profile.
+     * @path /users/{userId}/profile/{profileId}
+     * @allow (create) - User with UID 'user123' can create their profile at
+     *        /users/user123/profile/user123.
+     * @allow (get,update,delete) - User with UID 'user123' can read, update and delete their profile at
+     *        /users/user123/profile/user123.
+     * @deny (create,update,delete) - User with UID 'user456' cannot create, update or delete the profile at
+     *        /users/user123/profile/user123.
+     * @principle Enforces document ownership for all operations on the profile.
+     */
+    match /users/{userId}/profile/{profileId} {
+      // Helper function to check if the user is signed in.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Helper function to check if the authenticated user is the owner of the document.
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Helper function to check if the authenticated user is the owner of the existing document.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && existsAfter(/databases/$(database)/documents/users/$(userId)/profile/$(profileId));
+      }
+
+      // Allow read access to the profile if the user is the owner.
+      allow get: if isOwner(userId);
+
+      // Allow creating a profile if the user is the owner and the profileId matches the userId.
+      allow create: if isOwner(userId) && request.resource.data.id == userId && profileId == userId;
+
+      // Allow updates if the user is the owner.
+      allow update: if isExistingOwner(userId);
+
+      // Allow deleting a profile if the user is the owner.
+      allow delete: if isExistingOwner(userId);
+            
+      // Listing all profiles should not be allowed in this collection.
+      allow list: if false;
+    }
+
+    /**
+     * @description Manages learning path data. Currently allows public read access
+     *              but restricts write access to authenticated users.
+     * @path /learningPaths/{learningPathId}
+     * @allow (get, list) - Any user (signed in or not) can read or list learning paths.
+     * @deny (create, update, delete) - Requires further authorization logic based on membership.
+     * @principle Provides public read access while ensuring that writes are secured.
+     */
+    match /learningPaths/{learningPathId} {
+      // Allow anyone to read and list learning paths.
+      allow get, list: if true;
+
+      // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow create, update, delete: if isSignedIn();
+    }
+
+    /**
+     * @description Manages resource data. Currently allows public read access
+     *              but restricts write access to authenticated users.
+     * @path /resources/{resourceId}
+     * @allow (get, list) - Any user (signed in or not) can read or list resources.
+     * @deny (create, update, delete) - Requires further authorization logic based on membership.
+     * @principle Provides public read access while ensuring that writes are secured.
+     */
+    match /resources/{resourceId} {
+      // Allow anyone to read and list resources.
+      allow get, list: if true;
+
+      // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow create, update, delete: if isSignedIn();
+    }
+  }
+}

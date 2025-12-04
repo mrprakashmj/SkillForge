@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user's profile in the KillForge learning management system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The user's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The user's last name."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "description": "The user's date of birth.",
+          "format": "date-time"
+        },
+        "learningPathIds": {
+          "type": "array",
+          "description": "References to LearningPaths. (Relationship: UserProfile N:N LearningPath)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email"
+      ]
+    },
+    "LearningPath": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LearningPath",
+      "type": "object",
+      "description": "Represents a learning path within the KillForge learning management system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LearningPath entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the learning path."
+        },
+        "description": {
+          "type": "string",
+          "description": "A description of the learning path."
+        },
+        "resourceIds": {
+          "type": "array",
+          "description": "References to Resources. (Relationship: LearningPath N:N Resource)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "userProfileIds": {
+          "type": "array",
+          "description": "References to UserProfiles. (Relationship: LearningPath N:N UserProfile)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description"
+      ]
+    },
+    "Resource": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Resource",
+      "type": "object",
+      "description": "Represents a learning resource within the KillForge learning management system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Resource entity."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the resource."
+        },
+        "description": {
+          "type": "string",
+          "description": "A description of the resource."
+        },
+        "url": {
+          "type": "string",
+          "description": "The URL of the resource.",
+          "format": "uri"
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of resource (e.g., document, video, presentation)."
+        },
+        "learningPathIds": {
+          "type": "array",
+          "description": "References to LearningPaths. (Relationship: Resource N:N LearningPath)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url",
+        "type"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profile information. Path-based ownership ensures only the user can access their profile data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/learningPaths/{learningPathId}",
+        "definition": {
+          "entityName": "LearningPath",
+          "schema": {
+            "$ref": "#/backend/entities/LearningPath"
+          },
+          "description": "Stores learning path data.  Authorization will require a membership map if shared paths are implemented.",
+          "params": [
+            {
+              "name": "learningPathId",
+              "description": "The unique identifier for the learning path."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/resources/{resourceId}",
+        "definition": {
+          "entityName": "Resource",
+          "schema": {
+            "$ref": "#/backend/entities/Resource"
+          },
+          "description": "Stores resource data.  Authorization will require a membership map if shared resources are implemented.",
+          "params": [
+            {
+              "name": "resourceId",
+              "description": "The unique identifier for the resource."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to prioritize security, scalability, and ease of debugging, adhering to the principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. User data is separated into a dedicated collection for user profiles, learning paths, and resources, ensuring distinct security postures and simplifying security rules. The structure uses path-based ownership for user profiles (`/users/{userId}/profile`) and leverages separate collections for learning paths and resources to avoid mixing data with different access requirements. This design facilitates secure `list` operations (QAPs) and atomic operations (transactions/batches)."
+  }
+}
